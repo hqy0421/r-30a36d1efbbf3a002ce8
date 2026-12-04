@@ -33,6 +33,9 @@ h2 { margin: 0 0 .65rem; font-size: 1.05rem; }
 .viewport { border: 1px solid #d5d0c3; border-radius: .3rem; overflow: auto; }
 svg { display: block; width: 100%; min-width: 520px; touch-action: none; }
 svg [data-control] { cursor: ns-resize; }
+svg [data-inserted] { cursor: grab; }
+svg .segment-hits line { cursor: copy; }
+svg .segment-hits line:hover { stroke: rgba(176, 106, 35, .22); }
 #legend { display: flex; flex-wrap: wrap; gap: .7rem 1.25rem; padding: 0; margin: .8rem 0 0; list-style: none; }
 #legend li { display: flex; align-items: center; gap: .4rem; }
 #legend span { width: 1rem; height: .8rem; border: 1px solid #45564e; }

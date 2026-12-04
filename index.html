@@ -49,6 +49,22 @@
           </div>
           <p class="muted" id="keyboard-help">深度按钮聚焦时可用 ↑ / ↓ 移动 1 m，配合 Shift 移动 5 m。按 Esc 取消拖动。</p>
         </section>
+        <section class="card panel" aria-labelledby="insert-heading">
+          <h2 id="insert-heading">插入控制站</h2>
+          <form id="insert-form" class="stack">
+            <label class="stack" for="insert-side">断块
+              <select id="insert-side">
+                <option value="west">西块</option>
+                <option value="east">东块</option>
+              </select>
+            </label>
+            <label class="stack" for="insert-station">里程（m，取整）
+              <input id="insert-station" type="number" step="1" required>
+            </label>
+            <button type="submit">在线段上插入</button>
+          </form>
+          <p class="muted">也可直接点击剖面中的线段。新站各层界落在原线段上，方形 ◆ 为插入站，圆形为实测站；插入站可两级撤销。</p>
+        </section>
         <section class="card panel" aria-labelledby="fault-heading">
           <h2 id="fault-heading">断层</h2>
           <form id="fault-form" class="stack">

@@ -1,4 +1,5 @@
 import { sides } from './section.js';
+import { isMeasuredStation } from './stations.js';
 import type { Horizon, Section, Side } from './section.js';
 
 export type StationLog = {
@@ -46,7 +47,7 @@ export function stationLog(section: Section, side: Side, station: number): Stati
     const to = interfaces[index + 1].depth;
     return { ...unit, from, to, thickness: to - from };
   });
-  return { side, station, interfaces, units, measured: section.stations[side].includes(station) };
+  return { side, station, interfaces, units, measured: isMeasuredStation(section, side, station) };
 }
 
 export function planExtent(section: Section): { first: number; last: number; width: number } {

@@ -17,6 +17,10 @@ export function describeRelease(project: Document) {
     title: section.title, exaggeration, extent, height, fault: { ...section.fault },
     horizons: section.horizons.length, units: section.units.length,
     stations: { west: section.stations.west.length, east: section.stations.east.length },
+    inserted: {
+      west: section.insertedStations?.west.length ?? 0,
+      east: section.insertedStations?.east.length ?? 0,
+    },
     area: areas.reduce((sum, item) => sum + item.area, 0),
     contacts: face.pieces.length, connectedDepth: face.total,
   };

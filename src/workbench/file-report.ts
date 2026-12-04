@@ -25,7 +25,8 @@ export function fileReportView(): HTMLElement {
     const { summary, document } = record.result;
     detail.replaceChildren(node('h4', summary.title), facts([
       ['文件', record.name], ['垂向错距 / 断层位置', summary.fault.throw + ' m / ' + summary.fault.station + ' m'],
-      ['站点数', summary.stations.west + ' / ' + summary.stations.east],
+      ['站点数（含插入站）', summary.stations.west + ' / ' + summary.stations.east +
+        '（插入 ' + summary.inserted.west + ' / ' + summary.inserted.east + '）'],
       ['剖面里程', summary.extent.first + '–' + summary.extent.last],
       ['高程范围', quantity(summary.height.low) + '–' + quantity(summary.height.high)],
       ['总截面积', quantity(summary.area) + ' m²'], ['断层接触长度', quantity(summary.connectedDepth) + ' m'],

@@ -84,7 +84,8 @@ test('undo, redo and a fresh branch restore contact and paired geometry', () => 
 
 test('published snapshot restores view, layer endpoints and vector contacts', () => {
   const before = initial();
-  const published = { section: proposeThrow(before.section, -8).section, exaggeration: 1.8 };
+  const published = { section: { ...proposeThrow(before.section, -8).section,
+    insertedStations: { west: [], east: [] } }, exaggeration: 1.8 };
   const restored = readSnapshot(writeSnapshot(published));
   assert.deepEqual(restored, published);
   assert.equal(writeSvg(published), writeSvg(restored));

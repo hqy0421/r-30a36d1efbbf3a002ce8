@@ -7,6 +7,7 @@ export type Section = {
   title: string;
   reference: Reference;
   stations: Pair<number[]>;
+  insertedStations?: Pair<number[]>;
   fault: { station: number; throw: number };
   horizons: Horizon[];
   units: Unit[];

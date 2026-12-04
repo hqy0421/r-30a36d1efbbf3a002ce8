@@ -1,8 +1,9 @@
 import { newAnalysis } from './analysis.js';
-import { propose, proposeThrow, Session } from '../editor/session.js';
+import { propose, proposeThrow, restoredInsertionDepths, Session } from '../editor/session.js';
 import type { Draft } from '../editor/session.js';
 import { controlPoint, controls, syntheticSection } from '../model/section.js';
 import type { Control, Point, Side } from '../model/section.js';
+import { insertStation, isInsertedStation } from '../model/stations.js';
 import { readSnapshot, writeSnapshot, writeSvg } from '../release/package.js';
 import { artwork, projection, width } from '../scene/profile.js';
 import { contacts } from '../topology/contacts.js';
@@ -21,6 +22,8 @@ const throwField = element<HTMLInputElement>('#throw');
 const file = element<HTMLInputElement>('#replay');
 const undo = element<HTMLButtonElement>('#undo');
 const redo = element<HTMLButtonElement>('#redo');
+const insertSide = element<HTMLSelectElement>('#insert-side');
+const insertStationField = element<HTMLInputElement>('#insert-station');
 const editPanel = element<HTMLElement>('#point-tools');
 const contactBody = element<HTMLTableSectionElement>('#contacts');
 const status = element<HTMLElement>('#status');
@@ -69,8 +72,10 @@ function render(): void {
     const option = document.createElement('option');
     const horizon = section.horizons.find(item => item.id === point.horizon)!;
     const station = section.stations[point.side][point.index];
+    const added = isInsertedStation(section, point.side, point.index);
     option.value = String(index);
-    option.textContent = horizon.label + ' · ' + (point.side === 'west' ? '西块' : '东块') + ' · ' + station + ' m';
+    option.textContent = (added ? '◆ 插入站 · ' : '● 实测站 · ') + horizon.label + ' · ' +
+      (point.side === 'west' ? '西块' : '东块') + ' · ' + station + ' m';
     return option;
   }));
   picker.value = String(selected);
@@ -100,10 +105,16 @@ function pointerPoint(event: PointerEvent): Point | undefined {
   return projection(section, exaggeration).unproject(point.x, point.y);
 }
 
-function apply(draft: Draft, message: string): void {
-  session.commit({ ...session.current, section: draft.section });
+function apply(draft: Draft, message: string, coalesceKey?: string): void {
+  session.commit({ ...session.current, section: draft.section }, coalesceKey);
   render();
   announce(draft.issue ?? (draft.snapped ? '已在断层边成对吸附。' : message));
+}
+
+function editCoalesceKey(control: Control): string | undefined {
+  const { section } = session.current;
+  if (!isInsertedStation(section, control.side, control.index)) return undefined;
+  return 'inserted:' + control.side + ':' + section.stations[control.side][control.index];
 }
 
 function cancelGesture(): void {
@@ -122,7 +133,8 @@ function movePoint(event: PointerEvent, active: Gesture): Draft | undefined {
 }
 
 svg.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || gesture || !(event.target instanceof SVGCircleElement)) return;
+  if (event.button !== 0 || gesture ||
+    !(event.target instanceof SVGCircleElement || event.target instanceof SVGRectElement)) return;
   const handle = event.target.dataset.control;
   const grab = pointerPoint(event);
   if (handle === undefined || !grab) return;
@@ -147,8 +159,9 @@ svg.addEventListener('pointermove', event => {
 svg.addEventListener('pointerup', event => {
   if (!gesture || gesture.pointerId !== event.pointerId) return;
   const draft = movePoint(event, gesture);
+  const control = gesture.control;
   cancelGesture();
-  if (draft) apply(draft, '已更新控制点。');
+  if (draft) apply(draft, '已更新控制点。', editCoalesceKey(control));
 });
 
 for (const eventName of ['pointercancel', 'lostpointercapture'] as const) {
@@ -159,12 +172,59 @@ for (const eventName of ['pointercancel', 'lostpointercapture'] as const) {
   });
 }
 
+function selectStation(side: Side, station: number): void {
+  const section = session.current.section;
+  const index = section.stations[side].indexOf(station);
+  if (index < 0) return;
+  const target = controls(section).findIndex(point => point.side === side && point.index === index);
+  if (target >= 0) {
+    selected = target;
+    picker.value = String(selected);
+    renderFigure();
+  }
+}
+
+function addStation(side: Side, rawStation: number): void {
+  cancelGesture();
+  const draft = insertStation(session.current.section, side, rawStation);
+  if (draft.issue) {
+    announce(draft.issue);
+    return;
+  }
+  const station = draft.section.stations[side][draft.index];
+  session.commit({ ...session.current, section: draft.section });
+  selectStation(side, station);
+  render();
+  announce('已在 ' + (side === 'west' ? '西块' : '东块') + ' ' + station +
+    ' m 插入控制站，各层界仍在原线段上。');
+}
+
+svg.addEventListener('click', event => {
+  if (gesture || !(event.target instanceof SVGLineElement)) return;
+  const hit = event.target.closest('.segment-hits line') as SVGLineElement | null;
+  if (!hit) return;
+  const cursor = pointerPoint(event);
+  if (!cursor) return;
+  const side = hit.dataset.side as Side;
+  addStation(side, cursor.x);
+});
+
+element<HTMLFormElement>('#insert-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const value = insertStationField.valueAsNumber;
+  if (!Number.isFinite(value)) {
+    announce('请填写有效的插入里程。');
+    return;
+  }
+  addStation(insertSide.value as Side, value);
+});
+
 function nudge(delta: number): void {
   cancelGesture();
   const { section } = session.current;
   const control = controls(section)[selected];
   const { x, z } = controlPoint(section, control)!;
-  apply(propose(section, control, { x, z: z + delta }, snapRadius), '已调整控制点深度。');
+  apply(propose(section, control, { x, z: z + delta }, snapRadius), '已调整控制点深度。', editCoalesceKey(control));
 }
 
 picker.addEventListener('change', () => {
@@ -197,17 +257,31 @@ element<HTMLFormElement>('#fault-form').addEventListener('submit', event => {
 });
 undo.addEventListener('click', () => {
   cancelGesture();
+  const edited = session.current;
   session.undo();
-  render();
-  if (undo.disabled && !redo.disabled) redo.focus();
-  announce('已撤销。');
+  const insertionDraft = restoredInsertionDepths(session.current.section, edited.section);
+  if (insertionDraft) {
+    session.stageUndoCheckpoint(edited, { ...session.current, section: insertionDraft });
+    render();
+    announce('已恢复该插入控制站插入时的深度；再次撤销将移除站点。');
+  } else {
+    render();
+    if (undo.disabled && !redo.disabled) redo.focus();
+    announce('已撤销。');
+  }
 });
 redo.addEventListener('click', () => {
   cancelGesture();
+  const target = session.redoPreview;
   session.redo();
   render();
   if (redo.disabled && !undo.disabled) undo.focus();
-  announce('已重做。');
+  if (target) {
+    const reverted = restoredInsertionDepths(session.current.section, target.section);
+    announce(reverted ? '已重做回到该插入控制站被编辑后的深度。' : '已重做。');
+  } else {
+    announce('已重做。');
+  }
 });
 
 function download(body: string, name: string, type: string): void {

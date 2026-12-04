@@ -28,7 +28,9 @@ export function stationView(get: SectionSource, locate: (side: Side, station: nu
     const units = table(['层体', '顶深（m）', '底深（m）', '厚度（m）'], log.units.map(item =>
       [item.label, quantity(item.from), quantity(item.to), quantity(item.thickness)]));
     const scale = facts([['里程', station], ['断块', sideNames[block]],
-      ['取值方式', log.measured ? '实测站的编辑值' : '相邻控制站之间的线性插值']]);
+      ['取值方式', log.measured ? '实测站的编辑值'
+        : section.stations[block].includes(station) ? '插入控制站的编辑值'
+        : '相邻控制站之间的线性插值']]);
     output.replaceChildren(scale, node('h4', '层界'), horizons, node('h4', '地层柱'), units);
     layerAt.replaceChildren();
   }
